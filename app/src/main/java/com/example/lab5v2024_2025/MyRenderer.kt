@@ -14,6 +14,16 @@ import kotlin.math.sin
 
 class MyRenderer : GLSurfaceView.Renderer {
 
+    interface HitListener {
+        fun onWallHit(hitCount: Int)
+    }
+
+    private var listener: HitListener? = null
+
+    fun setHitListener(hitListener: HitListener?) {
+        listener = hitListener
+    }
+
     private var ballPosition = 0f
     private var ballVelocity = 0f
     private var currentAcceleration = 0f
@@ -21,11 +31,13 @@ class MyRenderer : GLSurfaceView.Renderer {
     private var ballSize = 0.1f
     private var previousTimestamp: Long = System.currentTimeMillis()
 
-
     private val accelerationFactor = 0.2f
     private val maxVelocity = 1.0f
 
     private val circleSegments = 60
+
+    private var hitCount = 0
+    private var touchingWall = false
 
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
         gl?.glClearColor(0f, 1f, 0f, 1.0f)
@@ -50,10 +62,14 @@ class MyRenderer : GLSurfaceView.Renderer {
 
         val longerEdge = max(width, height).toFloat()
         ballSize = 0.1f * longerEdge / min(width, height)
+
         ballPosition = 0f
         ballVelocity = 0f
         currentAcceleration = 0f
         previousTimestamp = System.currentTimeMillis()
+
+        hitCount = 0
+        touchingWall = false
     }
 
     override fun onDrawFrame(gl: GL10?) {
@@ -61,26 +77,34 @@ class MyRenderer : GLSurfaceView.Renderer {
         var deltaSeconds = (currentTime - previousTimestamp) / 1000f
         previousTimestamp = currentTime
 
-
         if (deltaSeconds > 0.05f) deltaSeconds = 0.05f
-
 
         ballVelocity += currentAcceleration * accelerationFactor * deltaSeconds
         ballVelocity = max(-maxVelocity, min(maxVelocity, ballVelocity))
 
-        // x = x0 + v * t
         ballPosition += ballVelocity * deltaSeconds
 
         val rightBoundary = 1f - ballSize
         val leftBoundary = -1f + ballSize
 
+        var contactNow = false
+
         if (ballPosition > rightBoundary) {
             ballPosition = rightBoundary
             ballVelocity = 0f
+            contactNow = true
         } else if (ballPosition < leftBoundary) {
             ballPosition = leftBoundary
             ballVelocity = 0f
+            contactNow = true
         }
+
+        if (contactNow && !touchingWall) {
+            hitCount++
+            listener?.onWallHit(hitCount)
+        }
+
+        touchingWall = contactNow
 
         gl?.glClear(GL10.GL_COLOR_BUFFER_BIT)
 
@@ -96,7 +120,7 @@ class MyRenderer : GLSurfaceView.Renderer {
                 ballSize * sin(angle.toDouble()).toFloat()
         }
 
-        val byteBuffer: ByteBuffer =
+        val byteBuffer =
             ByteBuffer.allocateDirect(circleVertices.size * 4)
                 .order(ByteOrder.nativeOrder())
         val vertexBuffer: FloatBuffer = byteBuffer.asFloatBuffer()
@@ -113,9 +137,7 @@ class MyRenderer : GLSurfaceView.Renderer {
         gl?.glDisableClientState(GL10.GL_VERTEX_ARRAY)
     }
 
-
     fun updateAcceleration(horizontalTilt: Float) {
-
         currentAcceleration = -horizontalTilt
     }
 }

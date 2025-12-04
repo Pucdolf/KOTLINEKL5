@@ -6,7 +6,6 @@ import android.opengl.GLSurfaceView
 class MyGLSurfaceView(context: Context) : GLSurfaceView(context) {
 
     init {
-
         setEGLContextClientVersion(1)
     }
 }
