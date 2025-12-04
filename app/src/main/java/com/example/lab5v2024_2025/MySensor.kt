@@ -8,35 +8,35 @@ import android.hardware.SensorManager
 import android.widget.TextView
 
 
-/* Przykład obsługi czujnika - żyroskop */
+/* Example of sensor operation - gyroscope */
 
-class MySensor(/*konstr. podst.*/val activity: MainActivity) :/*interf. sensora*/SensorEventListener {
-    val label:TextView //etykieta w ktorej pomiar bedzie wyswietlany
-        get() { // wlasny getter aby pobrac uchwyt do etykiety z fasady
+class MySensor(/*base constructor*/val activity: MainActivity) :/*sensor interface*/SensorEventListener {
+    val label:TextView //the label in which the measurement will be displayed
+        get() { // own getter to retrieve the label holder from the facade
             return activity.findViewById<TextView>(R.id.label)
         }
 
-    //cialo konstruktora podstawowego
+    //base constructor body
     init {
-        //pobranie usługi zarządzającej sensorami
+        //getting the sensor management service
         val sensorService = activity.getSystemService(Context.SENSOR_SERVICE) as SensorManager
-        //pobranie listy wybranych sensorów - tu żyroskopów
+        //downloading a list of selected sensors - gyroscope here
         val sensorList = sensorService.getSensorList(Sensor.TYPE_GYROSCOPE)
-        //pobranie pierwszego z listy sensora
+        //downloading the first sensor from the list
         val thermometer = sensorList[0]
-        //rejestracja obiektu tej klasy jako odbiornika zdarzeń - pomiarów z sensora
+        //registration of an object of this class as a receiver of events - measurements from the sensor
         sensorService.registerListener(this,thermometer,SensorManager.SENSOR_DELAY_NORMAL)
     }
 
-    //funkcja wywolywana za kazdym razem gdy przyjdzie nowy pomiar
+    //function called each time a new measurement comes in
     override fun onSensorChanged(event: SensorEvent?) {
-        //wstawienie wartosci pomiaru do etykiety
+        //inserting the measurement value into the label
         label.text=event?.values?.get(0)?.toString()
-        //pobieram z wektora (tablicy) tylko jeden wymiar (w rad/s) dla przykładu
-        //proszę zwrócić uwagę na label.text - wykorzystuję domyślny setter oraz operatory ?.
+        //I take from the vector (array) only one dimension/parameter (in rad/s) for example
+        //please pay attention to label.text - I use the default setter and operators ?.
     }
 
-    //funkcja wywolywana za kazdym razem gdy zmieni się dokładność - nie potrzebna w projekcie teraz
+    //function called every time accuracy changes - not needed in the project now
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {
 
     }

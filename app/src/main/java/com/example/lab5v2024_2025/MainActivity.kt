@@ -4,19 +4,19 @@ import androidx.appcompat.app.AppCompatActivity
 import android.os.Bundle
 
 class MainActivity : AppCompatActivity() {
-    //var mySensor :MySensor? = null //odkomentować do zadania 2
+    //var mySensor :MySensor? = null //uncomment for task number 2
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        //do zadania 1
-        //rozciągnięcie płótna na całą aktywność
+        //for task 1
+        //stretching the canvas over the entire activity
         setContentView(MyGLSurfaceView(applicationContext))
 
-        /* do zadana 2
-        //odtworzenie fasady z pliku xml w celu wykonania testów
+        /* for task 2
+        //for testing restoring the facade defined in xml
         setContentView(R.layout.activity_main)
-        //nowy objekt sensora
+        //new sensor object
         mySensor=MySensor(this)
         */
 

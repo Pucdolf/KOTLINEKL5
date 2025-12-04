@@ -7,67 +7,127 @@ import android.opengl.GLU
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.FloatBuffer
+import kotlin.math.cos
+import kotlin.math.sin
+import kotlin.math.PI
 
-/* Implementacja renderera - malarza na płótnie */
+class MyRenderer : GLSurfaceView.Renderer {
 
-class MyRenderer : /*dziedziczenie*/GLSurfaceView.Renderer {
-    private var angle=0f; //kąt do obracania figury na płótnie
+    // Pozycja piłki
+    private var ballX = 0.0f    // środek ekranu (oś pozioma)
+    private val ballY = 0.0f    // tor przechodzący przez środek (oś pionowa)
 
-    //funkcja wywoływana przy tworzeniu płótna
-    override fun onSurfaceCreated(gl: GL10?, p1: EGLConfig?) {
+    // Promień w "układzie świata" (przyjmujemy 10% długości dłuższej krawędzi,
+    // a ponieważ blokujemy landscape, dłuższa krawędź to pozioma [-1,1] = długość 2)
+    // 10% z 2 to 0.2
+    private var ballRadius = 0.2f
 
+    // Prędkość piłki (wektor prędkości na osi X)
+    private var vx = 0.02f      // dodatni = w prawo, ujemny = w lewo
+
+    // Bufor wierzchołków koła (piłki) – jednostkowe koło (promień = 1), skalujemy macierzą
+    private lateinit var circleVertices: FloatBuffer
+    private val segments = 40   // im więcej, tym bardziej okrągłe koło
+
+    override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
+        // Kolor tła – zielony (murawa)
+        gl?.glClearColor(0f, 1f, 0f, 1f)
+
+        // Wyłączamy test głębokości – rysujemy 2D
+        gl?.glDisable(GL10.GL_DEPTH_TEST)
+
+        // Przygotowujemy wierzchołki koła (jednostkowego)
+        prepareCircle()
     }
 
-    //funkcja wywoływana przy zmianie i tworzeniu płótna
     override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
-        /* OpenGL jest silnikiem z implementacją nieobiektową, dlatego jego funkcje dostępne są
-        w wraperach w obiekcie gl
-         */
-        //konfiguracja rzutni
         gl?.glViewport(0, 0, width, height)
-        //załadowanie jednostkowej macierzy jako macierzy projekcji
+
+        // Ustawiamy rzutowanie ortograficzne – 2D
         gl?.glMatrixMode(GL10.GL_PROJECTION)
         gl?.glLoadIdentity()
-        //konfiguracja perspektywy, korzystamy z GLU czyli narzędzi OpenGL
-        GLU.gluPerspective(gl, 45.0f, width.toFloat() / height.toFloat(), -1.0f, -10.0f)
-        //ustawienie domyslnego koloru w modelu barw RGBA
-        gl?.glClearColor(0.0f, 0.0f, 1.0f, 1.0f)
+
+        val aspect = width.toFloat() / height.toFloat()
+
+        // Pilnujemy, żeby koło było okrągłe mimo innego aspect ratio
+        if (width >= height) {
+            // szerzej niż wyżej – poziomy zakres [-1,1], pionowy skalowany
+            GLU.gluOrtho2D(gl, -1f, 1f, -1f / aspect, 1f / aspect)
+        } else {
+            // wyżej niż szerzej – pionowy zakres [-1,1], poziomy skalowany
+            GLU.gluOrtho2D(gl, -1f * aspect, 1f * aspect, -1f, 1f)
+        }
+
+        gl?.glMatrixMode(GL10.GL_MODELVIEW)
+        gl?.glLoadIdentity()
+
+        // Na starcie piłka jest na środku i leci w prawo (już ustawione wyżej)
+        ballX = 0f
+        // ballY = 0f // stałe
+        vx = 0.02f
     }
 
-    //funkcja wywolywana w pętli odpowiedzialna za renederowanie (malowanie) płótna
     override fun onDrawFrame(gl: GL10?) {
-        //wierchołki trójkąta w 3D
-        val vertices = floatArrayOf(
-            -1.0f, 0.0f, -1.0f,
-            0.0f, 1.0f, -1.0f,
-            1.0f, 0.0f, -1.0f
-        )
-        //wierchołki trzeba przekazać poza JVM więc trzeba zaalokować bufor
-        //3 - wierzchołki, 3 - wymiary 4 - bajty na float
-        val buffer: ByteBuffer = ByteBuffer.allocateDirect(3 * 3 * 4)
-        //natywny dla sprzętu układ bajtów w słowie maszynowym
-        buffer.order(ByteOrder.nativeOrder())
-        //do tego bufora chcemy się odwoływać jak do bufora floatów
-        val verticesBuffer: FloatBuffer = buffer.asFloatBuffer()
-        //wrzucamy wierzchołki do bufora poza JVM
-        verticesBuffer.put(vertices)
-        //ustawiamy pozycję w buforze
-        verticesBuffer.position(0)
-        //konfiguracja bufora kolorów i bufora głębi
-        gl?.glClear(GL10.GL_COLOR_BUFFER_BIT or GL10.GL_DEPTH_BUFFER_BIT)
-        //ustawienie koloru malowania i wypełniania
-        gl?.glColor4f(1.0f, 0.0f, 0.0f, 1.0f)
-        //załadowanie macierzy jednostkowej do macierzy transformacji
+        // Czyścimy ekran (tylko kolor)
+        gl?.glClear(GL10.GL_COLOR_BUFFER_BIT)
+
+        // --- AKTUALIZACJA FIZYKI (ruch) ---
+
+        // ruch jednostajny po prostej
+        ballX += vx
+
+        // Odbicie od krawędzi: jeżeli wyszlibyśmy poza [-1 + r, 1 - r], zmieniamy znak prędkości
+        if (ballX + ballRadius > 1f || ballX - ballRadius < -1f) {
+            vx = -vx
+        }
+
+        // --- RYSOWANIE PIŁKI ---
+
         gl?.glLoadIdentity()
-        //obrót figury tj. wymnożenie macierzy transformacji
-        gl?.glRotatef(angle++ /*kąt obrotu*/, 0.0f, 0.0f, 1.0f /*oś obrotu*/)
-        //przechodzimy do stanu przekazania wierzchołków silnikowi OpenGL
+
+        // Przeniesienie układu do pozycji piłki
+        gl?.glTranslatef(ballX, ballY, 0f)
+
+        // Skalujemy jednostkowe koło do naszego promienia
+        gl?.glScalef(ballRadius, ballRadius, 1f)
+
+        // Kolor piłki – niebieski
+        gl?.glColor4f(0f, 0f, 1f, 1f)
+
+        // Tryb przekazywania wierzchołków
         gl?.glEnableClientState(GL10.GL_VERTEX_ARRAY)
-        //przekazujemy do silnika informację o wierzchołkach
-        gl?.glVertexPointer(3, GL10.GL_FLOAT, 0, verticesBuffer)
-        //zlecamy namalowanie trójkąta
-        gl?.glDrawArrays(GL10.GL_TRIANGLES, 0 /*początek*/, 3/*liczba wierz.*/)
-        //opuszczamy ten stan
+        gl?.glVertexPointer(3, GL10.GL_FLOAT, 0, circleVertices)
+
+        // Rysujemy koło jako "triangle fan"
+        gl?.glDrawArrays(GL10.GL_TRIANGLE_FAN, 0, segments + 2)
+
         gl?.glDisableClientState(GL10.GL_VERTEX_ARRAY)
+    }
+
+    // Przygotowanie wierzchołków jednostkowego koła (0,0) o promieniu 1
+    private fun prepareCircle() {
+        val coords = FloatArray((segments + 2) * 3) // center + (segments+1) punktów na obwodzie
+
+        // Punkt centralny (środek koła)
+        coords[0] = 0f
+        coords[1] = 0f
+        coords[2] = 0f
+
+        // Punkty na okręgu
+        for (i in 0..segments) {
+            val angle = (2.0 * PI * i.toDouble() / segments.toDouble())
+            val x = cos(angle).toFloat()
+            val y = sin(angle).toFloat()
+            val index = (i + 1) * 3
+            coords[index] = x
+            coords[index + 1] = y
+            coords[index + 2] = 0f
+        }
+
+        val bb = ByteBuffer.allocateDirect(coords.size * 4)
+        bb.order(ByteOrder.nativeOrder())
+        circleVertices = bb.asFloatBuffer()
+        circleVertices.put(coords)
+        circleVertices.position(0)
     }
 }
