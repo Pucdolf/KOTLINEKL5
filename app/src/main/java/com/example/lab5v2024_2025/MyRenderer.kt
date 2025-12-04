@@ -120,11 +120,11 @@ class MyRenderer : GLSurfaceView.Renderer {
 
         if (ballPosition > rightBoundary) {
             ballPosition = rightBoundary
-            ballVelocity = 0f
+            ballVelocity = -ballVelocity * 0.5f
             contactNow = true
         } else if (ballPosition < leftBoundary) {
             ballPosition = leftBoundary
-            ballVelocity = 0f
+            ballVelocity = -ballVelocity * 0.5f
             contactNow = true
         }
 
