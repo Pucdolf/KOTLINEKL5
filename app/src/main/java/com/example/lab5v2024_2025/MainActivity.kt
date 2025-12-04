@@ -35,6 +35,7 @@ class MainActivity :
         super.onCreate(savedInstanceState)
 
         ballRenderer = MyRenderer()
+        ballRenderer.setContext(this)
         ballRenderer.setHitListener(this)
 
         val gameSurface = MyGLSurfaceView(this)
